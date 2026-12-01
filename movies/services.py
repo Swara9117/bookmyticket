@@ -381,6 +381,10 @@ def enqueue_ticket_email(order_id):
 
     def _kick():
         if not getattr(settings, 'CELERY_BROKER_URL', ''):
+            try:
+                deliver_ticket_email(delivery.id)
+            except Exception:
+                logger.warning('Ticket email %s failed, will retry', delivery.id, exc_info=True)
             return
         try:
             from .tasks import send_ticket_email

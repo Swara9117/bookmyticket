@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'cloudinary',                    # must be after staticfiles
     'users',
     'movies',
+    'anymail',
 ]
 
 MIDDLEWARE = [
@@ -54,7 +55,11 @@ MIDDLEWARE = [
 ]
 
 AUTH_USER_MODEL = 'auth.User'
-if os.environ.get('EMAIL_HOST'):
+if os.environ.get('BREVO_API_KEY'):
+    EMAIL_BACKEND = 'anymail.backends.brevo.EmailBackend'
+    ANYMAIL = {'BREVO_API_KEY': os.environ['BREVO_API_KEY']}
+    DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '')
+elif os.environ.get('EMAIL_HOST'):
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
     EMAIL_HOST = os.environ.get('EMAIL_HOST')
     EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
@@ -130,7 +135,10 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 # Use Cloudinary when CLOUDINARY_URL is set (Vercel); local disk otherwise.
 # Do NOT add a CLOUDINARY_STORAGE dict. The library reads CLOUDINARY_URL by itself.
 if os.environ.get('CLOUDINARY_URL'):
-    DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
+    STORAGES = {
+        'default': {'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage'},
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+    }
 
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
