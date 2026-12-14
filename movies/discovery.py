@@ -15,6 +15,36 @@ def _positive_int(value):
     return number if number > 0 else None
 
 
+def _values(params, key):
+    if hasattr(params, 'getlist'):
+        return params.getlist(key)
+    raw = params.get(key)
+    if raw in (None, ''):
+        return []
+    return [raw]
+
+
+def _id_list(params, key):
+    found = []
+    for raw in _values(params, key):
+        number = _positive_int(raw)
+        if number and number not in found:
+            found.append(number)
+    return found
+
+
+def _year_list(params):
+    years = []
+    for raw in _values(params, 'year'):
+        try:
+            year = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if 1900 <= year <= 2100 and year not in years:
+            years.append(year)
+    return years
+
+
 def filter_movies(params):
     """Apply discovery filters with joins that do not multiply movie rows.
 
@@ -26,22 +56,22 @@ def filter_movies(params):
     if search:
         qs = qs.filter(name__icontains=search)
 
-    genre_id = _positive_int(params.get('genre'))
-    if genre_id:
+    genre_ids = _id_list(params, 'genre')
+    if genre_ids:
         qs = qs.filter(Exists(
-            Movie.genres.through.objects.filter(movie_id=OuterRef('pk'), genre_id=genre_id)
+            Movie.genres.through.objects.filter(movie_id=OuterRef('pk'), genre_id__in=genre_ids)
         ))
 
-    language_id = _positive_int(params.get('language'))
-    if language_id:
-        on_movie = Language.objects.filter(pk=language_id, movies__id=OuterRef('pk'))
-        on_show = Theater.objects.filter(movie_id=OuterRef('pk'), language_id=language_id)
+    language_ids = _id_list(params, 'language')
+    if language_ids:
+        on_movie = Language.objects.filter(pk__in=language_ids, movies__id=OuterRef('pk'))
+        on_show = Theater.objects.filter(movie_id=OuterRef('pk'), language_id__in=language_ids)
         qs = qs.filter(Exists(on_movie) | Exists(on_show))
 
     shows = Theater.objects.filter(movie_id=OuterRef('pk'))
-    city_id = _positive_int(params.get('city'))
-    if city_id:
-        shows = shows.filter(city_id=city_id)
+    city_ids = _id_list(params, 'city')
+    if city_ids:
+        shows = shows.filter(city_id__in=city_ids)
         qs = qs.filter(Exists(shows))
 
     theater_name = (params.get('theater') or '').strip()
@@ -56,6 +86,13 @@ def filter_movies(params):
         qs = qs.filter(release_date__gte=release_from)
     if release_to:
         qs = qs.filter(release_date__lte=release_to)
+    years = _year_list(params)
+    if years:
+        qs = qs.filter(release_date__year__in=years)
+    if (params.get('available') or '') == '1':
+        qs = qs.filter(Exists(
+            Theater.objects.filter(movie_id=OuterRef('pk'), time__gte=timezone.now())
+        ))
 
     rating = params.get('rating')
     if rating not in (None, ''):
@@ -74,8 +111,8 @@ def filter_movies(params):
     show_to = parse_time(params.get('show_to') or '')
     if show_date or show_from or show_to:
         timed = Theater.objects.filter(movie_id=OuterRef('pk'))
-        if city_id:
-            timed = timed.filter(city_id=city_id)
+        if city_ids:
+            timed = timed.filter(city_id__in=city_ids)
         if theater_name:
             timed = timed.filter(name__icontains=theater_name)
         if show_date:
@@ -86,8 +123,6 @@ def filter_movies(params):
         if show_to:
             timed = timed.filter(time__time__lte=show_to)
         qs = qs.filter(Exists(timed))
-    elif city_id:
-        pass
 
     return qs
 
@@ -103,8 +138,12 @@ def sort_movies(qs, sort_key):
     sort_key = sort_key or 'popularity'
     if sort_key == 'newest':
         return qs.order_by(F('release_date').desc(nulls_last=True), '-popularity', '-id')
+    if sort_key == 'oldest':
+        return qs.order_by(F('release_date').asc(nulls_last=True), 'name', 'id')
     if sort_key == 'rating':
         return qs.order_by('-average_rating', '-rating', '-popularity')
+    if sort_key == 'alpha':
+        return qs.order_by('name', 'id')
     if sort_key == 'price':
         return qs.annotate(min_price=Min('theaters__ticket_price')).order_by(
             F('min_price').asc(nulls_last=True), 'name'

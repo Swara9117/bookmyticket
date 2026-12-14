@@ -2,7 +2,6 @@ import csv
 from functools import wraps
 
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -57,9 +56,75 @@ def _staff_analytics(view):
         user = request.user
         allowed = user.is_staff and (user.is_superuser or user.has_perm('movies.view_booking'))
         if not allowed:
-            raise PermissionDenied
+            messages.error(request, 'The admin dashboard is only available to administrators.')
+            return redirect('profile')
         return view(request, *args, **kwargs)
     return wrapped
+
+
+SORT_LABELS = {
+    'popularity': 'Popularity',
+    'newest': 'Newest first',
+    'oldest': 'Oldest first',
+    'rating': 'Rating: high to low',
+    'alpha': 'A to Z',
+    'price': 'Ticket price',
+}
+
+
+def _query_without(params, key, value=None):
+    query = params.copy()
+    query.pop('page', None)
+    if value is None:
+        query.pop(key, None)
+    else:
+        kept = [item for item in query.getlist(key) if item != str(value)]
+        query.setlist(key, kept)
+    return query.urlencode()
+
+
+def _filter_chips(params, genres, languages, cities):
+    chips = []
+    search = (params.get('search') or '').strip()
+    if search:
+        chips.append({'label': 'Title: ' + search, 'query': _query_without(params, 'search')})
+    for genre in genres:
+        if str(genre.id) in params.getlist('genre'):
+            chips.append({'label': genre.name, 'query': _query_without(params, 'genre', genre.id)})
+    for language in languages:
+        if str(language.id) in params.getlist('language'):
+            chips.append({'label': language.name, 'query': _query_without(params, 'language', language.id)})
+    for city in cities:
+        if str(city.id) in params.getlist('city'):
+            chips.append({'label': city.name, 'query': _query_without(params, 'city', city.id)})
+    theater_name = (params.get('theater') or '').strip()
+    if theater_name:
+        chips.append({'label': 'Theatre: ' + theater_name, 'query': _query_without(params, 'theater')})
+    rating = (params.get('rating') or '').strip()
+    if rating:
+        chips.append({'label': 'Rating ' + rating + '+', 'query': _query_without(params, 'rating')})
+    for year in params.getlist('year'):
+        if year:
+            chips.append({'label': year, 'query': _query_without(params, 'year', year)})
+    if params.get('available') == '1':
+        chips.append({'label': 'Now showing', 'query': _query_without(params, 'available')})
+    sort_key = params.get('sort') or 'popularity'
+    if sort_key not in ('', 'popularity'):
+        chips.append({
+            'label': 'Sort: ' + SORT_LABELS.get(sort_key, sort_key),
+            'query': _query_without(params, 'sort'),
+        })
+    for key, label in (
+        ('release_from', 'From'),
+        ('release_to', 'To'),
+        ('show_date', 'Show date'),
+        ('show_from', 'Show from'),
+        ('show_to', 'Show to'),
+    ):
+        value = (params.get(key) or '').strip()
+        if value:
+            chips.append({'label': label + ' ' + value, 'query': _query_without(params, key)})
+    return chips
 
 
 def movie_list(request):
@@ -69,17 +134,31 @@ def movie_list(request):
     page_obj.object_list = page_obj.object_list.prefetch_related('genres', 'languages')
     query = request.GET.copy()
     query.pop('page', None)
+    genres = list(Genre.objects.all())
+    languages = list(Language.objects.all())
+    cities = list(City.objects.all())
+    release_years = [
+        day.year for day in Movie.objects.exclude(release_date__isnull=True).dates('release_date', 'year', order='DESC')
+    ]
     return render(request, 'movies/movie_list.html', {
         'page_obj': page_obj,
         'movies': page_obj.object_list,
         'match_count': page_obj.paginator.count,
         'filters_query': query.urlencode(),
-        'genres': Genre.objects.all(),
-        'languages': Language.objects.all(),
-        'cities': City.objects.all(),
+        'genres': genres,
+        'languages': languages,
+        'cities': cities,
         'sort': request.GET.get('sort') or 'popularity',
+        'sort_labels': SORT_LABELS,
         'theater_names': Theater.objects.order_by('name').values_list('name', flat=True).distinct(),
         'recommended': recommended_for_user(request.user, 4),
+        'chips': _filter_chips(request.GET, genres, languages, cities),
+        'release_years': release_years,
+        'selected_genres': request.GET.getlist('genre'),
+        'selected_languages': request.GET.getlist('language'),
+        'selected_cities': request.GET.getlist('city'),
+        'selected_years': request.GET.getlist('year'),
+        'rating_choices': (('', 'Any'), ('6', '6+'), ('7', '7+'), ('8', '8+'), ('9', '9+')),
     })
 
 

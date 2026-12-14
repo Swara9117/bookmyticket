@@ -1,4 +1,6 @@
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
+from django.db.models import Sum
+from django.utils import timezone
 from .forms import UserRegistrationForm, UserUpdateForm
 from django.shortcuts import render,redirect
 from django.contrib.auth import login,authenticate
@@ -57,7 +59,26 @@ def profile(request):
     else:
         u_form = UserUpdateForm(instance=request.user)
 
-    return render(request, 'users/profile.html', {'u_form': u_form,'bookings':bookings, 'orders': orders})
+    now = timezone.now()
+    confirmed = bookings.filter(status=Booking.CONFIRMED)
+    upcoming_bookings = confirmed.filter(theater__time__gte=now).order_by('theater__time')
+    completed_count = confirmed.filter(theater__time__lt=now).count()
+    spent = confirmed.aggregate(total=Sum('amount'))['total'] or 0
+    stats = {
+        'total': confirmed.count(),
+        'upcoming': upcoming_bookings.count(),
+        'completed': completed_count,
+        'spent': spent,
+    }
+
+    return render(request, 'users/profile.html', {
+        'u_form': u_form,
+        'bookings': bookings,
+        'orders': orders,
+        'upcoming_bookings': upcoming_bookings,
+        'stats': stats,
+        'recent_bookings': bookings[:5],
+    })
 
 @login_required
 def reset_password(request):

@@ -1,175 +1,242 @@
 {% extends "users/basic.html" %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-end flex-wrap mb-3">
-        <h1 class="mb-0">Movies</h1>
-        <p class="mb-0 text-muted"><strong id="match-count">{{ match_count }}</strong> matching movies</p>
-    </div>
+<style>
+  .movies-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+  .movies-head h1 { font-size: 1.8rem; margin: 0; }
+  .search-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .search-row input {
+    min-width: min(100%, 280px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 14px;
+    background: white;
+  }
+  .filter-btn, .apply-btn, .clear-btn {
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-weight: 650;
+    border: 0;
+    cursor: pointer;
+  }
+  .filter-btn, .apply-btn { background: #1c1915; color: white; }
+  .clear-btn { background: white; border: 1px solid var(--line); color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 10px 6px 12px;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .chip:hover { text-decoration: none; border-color: #1c1915; }
+  .filter-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 18, 16, .45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
+    z-index: 70;
+  }
+  .filter-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: min(420px, 100%);
+    background: #fffdf9;
+    z-index: 80;
+    transform: translateX(104%);
+    transition: transform .24s ease;
+    display: flex;
+    flex-direction: column;
+    box-shadow: -16px 0 40px rgba(0,0,0,.12);
+  }
+  body.filters-open .filter-overlay { opacity: 1; pointer-events: auto; }
+  body.filters-open .filter-drawer { transform: none; }
+  body.filters-open { overflow: hidden; }
+  .drawer-head, .drawer-foot { padding: 18px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .drawer-foot { border-bottom: 0; border-top: 1px solid var(--line); gap: 10px; }
+  .drawer-body { overflow: auto; padding: 8px 20px 24px; }
+  .facet { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .facet h2 { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  .choice { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .choice input { margin: 0; }
+  .drawer-close { border: 0; background: transparent; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+</style>
 
-    {% if recommended %}
-    <h2 class="h5">Recommended for you</h2>
-    <div class="row mb-4">
-        {% for movie in recommended %}
-        <div class="col-6 col-md-3 mb-3">
-            <a href="{% url 'movie_detail' movie.id %}" class="text-decoration-none text-dark">
-                <div class="card h-100">
-                    <img src="{{ movie.image.url }}" class="card-img-top" alt="{{ movie.name }}" style="height: 180px; object-fit: cover;">
-                    <div class="card-body py-2"><strong>{{ movie.name }}</strong></div>
-                </div>
-            </a>
-        </div>
-        {% endfor %}
-    </div>
-    {% endif %}
-
-    <form id="filters" method="GET" action="{% url 'movie_list' %}" class="card card-body mb-4">
-        <div class="form-row">
-            <div class="form-group col-md-4">
-                <label for="search">Title</label>
-                <input id="search" class="form-control" name="search" value="{{ request.GET.search|default_if_none:'' }}" placeholder="Search by title">
-            </div>
-            <div class="form-group col-md-2">
-                <label for="genre">Genre</label>
-                <select id="genre" class="form-control" name="genre">
-                    <option value="">Any</option>
-                    {% for genre in genres %}
-                    <option value="{{ genre.id }}" {% if request.GET.genre == genre.id|stringformat:"s" %}selected{% endif %}>{{ genre.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group col-md-2">
-                <label for="language">Language</label>
-                <select id="language" class="form-control" name="language">
-                    <option value="">Any</option>
-                    {% for language in languages %}
-                    <option value="{{ language.id }}" {% if request.GET.language == language.id|stringformat:"s" %}selected{% endif %}>{{ language.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group col-md-2">
-                <label for="city">City</label>
-                <select id="city" class="form-control" name="city">
-                    <option value="">Any</option>
-                    {% for city in cities %}
-                    <option value="{{ city.id }}" {% if request.GET.city == city.id|stringformat:"s" %}selected{% endif %}>{{ city.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group col-md-2">
-                <label for="theater">Theatre</label>
-                <input id="theater" class="form-control" name="theater" list="theater-names" value="{{ request.GET.theater|default_if_none:'' }}">
-                <datalist id="theater-names">
-                    {% for name in theater_names %}
-                    <option value="{{ name }}"></option>
-                    {% endfor %}
-                </datalist>
-            </div>
-        </div>
-        <div class="form-row">
-            <div class="form-group col-md-2">
-                <label for="release_from">Released from</label>
-                <input id="release_from" class="form-control" type="date" name="release_from" value="{{ request.GET.release_from|default_if_none:'' }}">
-            </div>
-            <div class="form-group col-md-2">
-                <label for="release_to">Released to</label>
-                <input id="release_to" class="form-control" type="date" name="release_to" value="{{ request.GET.release_to|default_if_none:'' }}">
-            </div>
-            <div class="form-group col-md-2">
-                <label for="rating">Minimum rating</label>
-                <input id="rating" class="form-control" type="number" min="0" max="10" step="0.1" name="rating" value="{{ request.GET.rating|default_if_none:'' }}">
-            </div>
-            <div class="form-group col-md-2">
-                <label for="show_date">Show date</label>
-                <input id="show_date" class="form-control" type="date" name="show_date" value="{{ request.GET.show_date|default_if_none:'' }}">
-            </div>
-            <div class="form-group col-md-2">
-                <label for="show_from">Show from</label>
-                <input id="show_from" class="form-control" type="time" name="show_from" value="{{ request.GET.show_from|default_if_none:'' }}">
-            </div>
-            <div class="form-group col-md-2">
-                <label for="show_to">Show to</label>
-                <input id="show_to" class="form-control" type="time" name="show_to" value="{{ request.GET.show_to|default_if_none:'' }}">
-            </div>
-        </div>
-        <div class="form-row align-items-end">
-            <div class="form-group col-md-3 mb-md-0">
-                <label for="sort">Sort</label>
-                <select id="sort" class="form-control" name="sort">
-                    <option value="popularity" {% if sort == "popularity" %}selected{% endif %}>Popularity</option>
-                    <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest releases</option>
-                    <option value="rating" {% if sort == "rating" %}selected{% endif %}>Rating</option>
-                    <option value="price" {% if sort == "price" %}selected{% endif %}>Ticket price</option>
-                </select>
-            </div>
-            <div class="form-group col-md-3 mb-0">
-                <button class="btn btn-primary" type="submit">Apply filters</button>
-                <a class="btn btn-outline-secondary" href="{% url 'movie_list' %}">Clear</a>
-            </div>
-        </div>
-    </form>
-
-    <div class="row">
-        {% for movie in movies %}
-        <div class="col-md-4 mb-4">
-            <div class="card h-100 shadow-sm">
-                <a href="{% url 'movie_detail' movie.id %}">
-                    <img src="{{ movie.image.url }}" class="card-img-top" alt="{{ movie.name }}" style="height: 300px; object-fit: cover;">
-                </a>
-                <div class="card-body">
-                    <h5 class="card-title">{{ movie.name }}</h5>
-                    <p class="card-text mb-1">
-                        <i class="fas fa-star text-warning"></i> {{ movie.display_rating }}
-                        {% if movie.age_certification %} · {{ movie.age_certification }}{% endif %}
-                    </p>
-                    <p class="card-text">
-                        <small class="text-muted">{{ movie.cast }}</small>
-                    </p>
-                </div>
-                <div class="card-footer bg-white border-top-0">
-                    <a href="{% url 'movie_detail' movie.id %}" class="btn btn-outline-primary btn-block">Details</a>
-                </div>
-            </div>
-        </div>
-        {% empty %}
-        <div class="col-12 text-center">
-            <p class="lead">No movies match these filters.</p>
-        </div>
-        {% endfor %}
-    </div>
-
-    {% if page_obj.paginator.num_pages > 1 %}
-    <nav aria-label="Movie pages">
-        <ul class="pagination justify-content-center">
-            {% if page_obj.has_previous %}
-            <li class="page-item"><a class="page-link" href="?{{ filters_query }}&page={{ page_obj.previous_page_number }}">Previous</a></li>
-            {% endif %}
-            <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
-            {% if page_obj.has_next %}
-            <li class="page-item"><a class="page-link" href="?{{ filters_query }}&page={{ page_obj.next_page_number }}">Next</a></li>
-            {% endif %}
-        </ul>
-    </nav>
-    {% endif %}
+<div class="movies-head">
+  <div>
+    <h1>Movies</h1>
+    <p class="muted mb-0"><strong id="match-count">{{ match_count }}</strong> matching movies</p>
+  </div>
+  <div class="search-row">
+    <input form="filters" name="search" value="{{ request.GET.search|default_if_none:'' }}" placeholder="Search by title" aria-label="Search by title">
+    <button class="filter-btn" id="open-filters" type="button">Sort &amp; Filter</button>
+  </div>
 </div>
+
+{% if chips %}
+<div class="chips">
+  {% for chip in chips %}
+  <a class="chip" href="{% url 'movie_list' %}{% if chip.query %}?{{ chip.query }}{% endif %}">{{ chip.label }} <span aria-hidden="true">×</span></a>
+  {% endfor %}
+  <a class="chip" href="{% url 'movie_list' %}">Clear all</a>
+</div>
+{% endif %}
+
+{% if recommended %}
+<h2 class="section-title">Recommended for you</h2>
+<div class="row mb-4">
+  {% for movie in recommended %}
+  <div class="col-6 col-md-3 mb-3">
+    <a class="poster-card" href="{% url 'movie_detail' movie.id %}">
+      <img src="{{ movie.image.url }}" alt="{{ movie.name }}">
+      <div class="meta"><h3>{{ movie.name }}</h3></div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="row">
+  {% for movie in movies %}
+  <div class="col-6 col-lg-3 mb-4">
+    <a class="poster-card" href="{% url 'movie_detail' movie.id %}">
+      <img src="{{ movie.image.url }}" alt="{{ movie.name }}">
+      <div class="meta">
+        <h3>{{ movie.name }}</h3>
+        <div class="muted">{{ movie.display_rating }}{% if movie.age_certification %} · {{ movie.age_certification }}{% endif %}</div>
+      </div>
+    </a>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="p-5 text-center" style="background:white;border:1px solid var(--line);border-radius:16px;">
+      <h2 class="h4">No movies match these filters</h2>
+      <p class="muted">Clear a filter or try another title.</p>
+      <a class="clear-btn d-inline-block" href="{% url 'movie_list' %}">Clear all</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="mt-2" aria-label="Movie pages">
+  <ul class="pagination">
+    {% if page_obj.has_previous %}
+    <li class="page-item"><a class="page-link" href="?{{ filters_query }}&page={{ page_obj.previous_page_number }}">Previous</a></li>
+    {% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}
+    <li class="page-item"><a class="page-link" href="?{{ filters_query }}&page={{ page_obj.next_page_number }}">Next</a></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+
+<div class="filter-overlay" id="filter-overlay"></div>
+<aside class="filter-drawer" id="filter-drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <strong>Sort &amp; Filter</strong>
+    <button class="drawer-close" id="close-filters" type="button" aria-label="Close filters">&times;</button>
+  </div>
+  <form id="filters" method="get" action="{% url 'movie_list' %}">
+    <div class="drawer-body">
+      <section class="facet">
+        <h2>Sort</h2>
+        {% for key, label in sort_labels.items %}
+        <label class="choice"><input type="radio" name="sort" value="{{ key }}" {% if sort == key %}checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </section>
+      <section class="facet">
+        <h2>Genre</h2>
+        {% for genre in genres %}
+        <label class="choice"><input type="checkbox" name="genre" value="{{ genre.id }}" {% if genre.id|stringformat:"s" in selected_genres %}checked{% endif %}> {{ genre.name }}</label>
+        {% empty %}<p class="muted mb-0">Genres appear here after they are added in admin.</p>{% endfor %}
+      </section>
+      <section class="facet">
+        <h2>Language</h2>
+        {% for language in languages %}
+        <label class="choice"><input type="checkbox" name="language" value="{{ language.id }}" {% if language.id|stringformat:"s" in selected_languages %}checked{% endif %}> {{ language.name }}</label>
+        {% empty %}<p class="muted mb-0">No languages yet.</p>{% endfor %}
+      </section>
+      <section class="facet">
+        <h2>Rating</h2>
+        {% for value, label in rating_choices %}
+        <label class="choice"><input type="radio" name="rating" value="{{ value }}" {% if request.GET.rating|default:"" == value %}checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </section>
+      <section class="facet">
+        <h2>Release year</h2>
+        {% for year in release_years %}
+        <label class="choice"><input type="checkbox" name="year" value="{{ year }}" {% if year|stringformat:"s" in selected_years %}checked{% endif %}> {{ year }}</label>
+        {% empty %}<p class="muted mb-0">Release years appear when movies have a release date.</p>{% endfor %}
+      </section>
+      <section class="facet">
+        <h2>Availability</h2>
+        <label class="choice"><input type="checkbox" name="available" value="1" {% if request.GET.available == "1" %}checked{% endif %}> Now showing</label>
+        {% for city in cities %}
+        <label class="choice"><input type="checkbox" name="city" value="{{ city.id }}" {% if city.id|stringformat:"s" in selected_cities %}checked{% endif %}> {{ city.name }}</label>
+        {% endfor %}
+        <label class="d-block mt-2 muted" for="theater">Theatre</label>
+        <input id="theater" class="form-control" name="theater" list="theater-names" value="{{ request.GET.theater|default_if_none:'' }}">
+        <datalist id="theater-names">{% for name in theater_names %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+      </section>
+    </div>
+    <div class="drawer-foot">
+      <a class="clear-btn" href="{% url 'movie_list' %}">Clear all</a>
+      <button class="apply-btn" id="apply-filters" type="submit">Show {{ match_count }} movies</button>
+    </div>
+  </form>
+</aside>
 <script>
 (function () {
-    var form = document.getElementById('filters');
-    var label = document.getElementById('match-count');
-    var timer;
-    function refreshCount() {
-        var params = new URLSearchParams(new FormData(form));
-        params.delete('page');
-        fetch('{% url "match_count" %}?' + params.toString())
-            .then(function (response) { return response.json(); })
-            .then(function (data) { label.textContent = data.count; })
-            .catch(function () {});
-    }
-    form.addEventListener('input', function () {
-        clearTimeout(timer);
-        timer = setTimeout(refreshCount, 250);
-    });
-    form.addEventListener('change', refreshCount);
+  var body = document.body;
+  var form = document.getElementById('filters');
+  var apply = document.getElementById('apply-filters');
+  var countLabel = document.getElementById('match-count');
+  function openDrawer() {
+    body.classList.add('filters-open');
+    document.getElementById('filter-drawer').setAttribute('aria-hidden', 'false');
+  }
+  function closeDrawer() {
+    body.classList.remove('filters-open');
+    document.getElementById('filter-drawer').setAttribute('aria-hidden', 'true');
+  }
+  document.getElementById('open-filters').addEventListener('click', openDrawer);
+  document.getElementById('close-filters').addEventListener('click', closeDrawer);
+  document.getElementById('filter-overlay').addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') closeDrawer();
+  });
+  var timer;
+  function refreshCount() {
+    var params = new URLSearchParams(new FormData(form));
+    var search = document.querySelector('input[name="search"]');
+    if (search && search.value) params.set('search', search.value);
+    fetch('{% url "match_count" %}?' + params.toString())
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        countLabel.textContent = data.count;
+        apply.textContent = 'Show ' + data.count + ' movies';
+      })
+      .catch(function () {});
+  }
+  form.addEventListener('change', function () {
+    clearTimeout(timer);
+    timer = setTimeout(refreshCount, 200);
+  });
+  var search = document.querySelector('input[name="search"]');
+  if (search) search.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(refreshCount, 250);
+  });
 })();
 </script>
 {% endblock %}
