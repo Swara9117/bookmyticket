@@ -1,4 +1,4 @@
-{% extends "users/basic.html" %}
+{% comment %} {% extends "users/basic.html" %}
 
 {% block content %}
 <div class="container-fluid py-4">
@@ -113,5 +113,463 @@
         <summary>How these queries stay fast past 100,000 bookings</summary>
         <pre class="mt-3 p-3 bg-light" style="white-space: pre-wrap;">{{ performance_notes }}</pre>
     </details>
+</div>
+{% endblock %} {% endcomment %}
+
+
+{% extends "users/basic.html" %}
+
+{% block content %}
+<style>
+    .ad-wrap { max-width: 1280px; margin: 0 auto; }
+
+    /* ---------- Cards ---------- */
+    .ad-card {
+        background: #fff;
+        border: 1px solid rgba(0, 0, 0, .06);
+        border-radius: 18px;
+        box-shadow: 0 2px 10px rgba(20, 20, 20, .04);
+        padding: 22px 24px;
+    }
+    .ad-card-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        margin: 0;
+        color: #1b1b1b;
+    }
+    .ad-card-sub {
+        font-size: .85rem;
+        color: #7a7a7a;
+        margin: 2px 0 0;
+    }
+    .ad-card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    /* ---------- Page header ---------- */
+    .ad-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-bottom: 20px;
+    }
+    .ad-eyebrow { color: #7a7a7a; font-size: .9rem; margin: 0 0 4px; }
+    .ad-title { font-size: 2rem; font-weight: 500; margin: 0; color: #161616; }
+    .ad-export {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 12px;
+        border: 1px solid #1f2328;
+        background: #fff;
+        color: #1f2328;
+        font-weight: 500;
+        text-decoration: none;
+        transition: background .15s, color .15s;
+    }
+    .ad-export:hover { background: #1f2328; color: #fff; text-decoration: none; }
+    .ad-export:focus-visible,
+    .ad-apply:focus-visible { outline: 3px solid #e2b93b; outline-offset: 2px; }
+
+    /* ---------- Filter bar ---------- */
+    .ad-filter { margin-bottom: 22px; padding: 16px 20px; }
+    .ad-filter form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 14px;
+        margin: 0;
+    }
+    .ad-field { display: flex; flex-direction: column; gap: 6px; }
+    .ad-field label { font-size: .8rem; color: #6b6b6b; margin: 0; font-weight: 500; }
+    .ad-field input[type="date"] {
+        border: 1px solid #dcdcdc;
+        border-radius: 10px;
+        padding: 9px 12px;
+        background: #fafafa;
+        min-width: 170px;
+        color: #1b1b1b;
+    }
+    .ad-field input[type="date"]:focus {
+        outline: none;
+        border-color: #e2b93b;
+        box-shadow: 0 0 0 3px rgba(226, 185, 59, .25);
+        background: #fff;
+    }
+    .ad-apply {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 22px;
+        background: #1f2328;
+        color: #fff;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background .15s;
+    }
+    .ad-apply:hover { background: #000; }
+
+    /* ---------- Section labels ---------- */
+    .ad-section-label {
+        font-size: .95rem;
+        font-weight: 600;
+        color: #3a3a3a;
+        margin: 26px 0 12px;
+    }
+
+    /* ---------- Stat tiles ---------- */
+    .ad-grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+    }
+    .ad-stat { padding: 18px 22px; }
+    .ad-stat-label { font-size: .85rem; color: #7a7a7a; margin-bottom: 6px; }
+    .ad-stat-value {
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: #161616;
+        line-height: 1.15;
+        word-break: break-word;
+    }
+    .ad-stat.is-accent { background: #1f2328; border-color: #1f2328; }
+    .ad-stat.is-accent .ad-stat-label { color: #c9c9c9; }
+    .ad-stat.is-accent .ad-stat-value { color: #f1c75a; }
+
+    /* ---------- Refund strip ---------- */
+    .ad-note {
+        margin-top: 16px;
+        padding: 12px 18px;
+        border-radius: 14px;
+        background: #fff;
+        border: 1px dashed #d9d9d9;
+        color: #444;
+        font-size: .92rem;
+    }
+    .ad-note strong { color: #161616; }
+
+    /* ---------- Layout rows ---------- */
+    .ad-row { display: grid; gap: 16px; margin-top: 16px; }
+    .ad-row.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ad-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    /* ---------- Tables ---------- */
+    .ad-table-wrap { overflow-x: auto; }
+    .ad-table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+    .ad-table th {
+        text-align: left;
+        font-weight: 600;
+        font-size: .82rem;
+        color: #6b6b6b;
+        padding: 10px 12px;
+        border-bottom: 1px solid #ececec;
+        white-space: nowrap;
+    }
+    .ad-table td {
+        padding: 12px;
+        border-bottom: 1px solid #f2f2f2;
+        color: #222;
+        vertical-align: middle;
+    }
+    .ad-table tbody tr:last-child td { border-bottom: 0; }
+    .ad-table tbody tr:hover td { background: #faf8f2; }
+    .ad-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .ad-table th.num { text-align: right; }
+    .ad-table .strong { font-weight: 600; }
+    .ad-empty { text-align: center; color: #8a8a8a; padding: 22px 12px !important; }
+
+    /* ---------- Occupancy bar ---------- */
+    .ad-occ { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+    .ad-occ-track {
+        flex: 1;
+        height: 8px;
+        background: #eee;
+        border-radius: 99px;
+        overflow: hidden;
+    }
+    .ad-occ-fill {
+        height: 100%;
+        max-width: 100%;
+        border-radius: 99px;
+        background: #d64545;
+    }
+    .ad-occ-fill.mid  { background: #e2a93b; }
+    .ad-occ-fill.high { background: #2e9e6a; }
+    .ad-occ-text {
+        font-weight: 600;
+        font-size: .85rem;
+        min-width: 52px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- Compact lists ---------- */
+    .ad-list { list-style: none; margin: 0; padding: 0; }
+    .ad-list li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 0;
+        border-bottom: 1px solid #f2f2f2;
+        font-size: .92rem;
+        color: #222;
+    }
+    .ad-list li:last-child { border-bottom: 0; }
+    .ad-list .meta { color: #7a7a7a; font-size: .85rem; text-align: right; }
+    .ad-list .empty { color: #8a8a8a; justify-content: center; }
+    .ad-pill {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 99px;
+        background: #f6efd9;
+        color: #7a5b00;
+        font-size: .78rem;
+        font-weight: 600;
+        margin-right: 6px;
+    }
+
+    /* ---------- Notes ---------- */
+    .ad-details summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: #1b1b1b;
+        list-style-position: inside;
+    }
+    .ad-details summary:focus-visible { outline: 3px solid #e2b93b; outline-offset: 4px; border-radius: 6px; }
+    .ad-details pre {
+        margin: 16px 0 0;
+        padding: 16px;
+        background: #f7f6f2;
+        border-radius: 12px;
+        white-space: pre-wrap;
+        font-size: .85rem;
+        color: #333;
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1100px) {
+        .ad-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ad-row.cols-3 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+        .ad-row.cols-2 { grid-template-columns: 1fr; }
+        .ad-title { font-size: 1.6rem; }
+        .ad-card { padding: 18px; }
+    }
+    @media (max-width: 520px) {
+        .ad-grid-4 { grid-template-columns: 1fr; }
+        .ad-field, .ad-field input[type="date"], .ad-apply { width: 100%; }
+    }
+</style>
+
+<div class="container-fluid py-4">
+  <div class="ad-wrap">
+
+    <!-- Header -->
+    <div class="ad-header">
+        <div>
+            <p class="ad-eyebrow">Administrators only</p>
+            <h1 class="ad-title">Admin dashboard</h1>
+        </div>
+        <a class="ad-export" href="{% url 'export_dashboard' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}">Export CSV</a>
+    </div>
+
+    <!-- Date range -->
+    <div class="ad-card ad-filter">
+        <form method="get">
+            <div class="ad-field">
+                <label for="start">From</label>
+                <input id="start" type="date" name="start" value="{{ start|date:'Y-m-d' }}">
+            </div>
+            <div class="ad-field">
+                <label for="end">To</label>
+                <input id="end" type="date" name="end" value="{{ end|date:'Y-m-d' }}">
+            </div>
+            <button class="ad-apply" type="submit">Apply range</button>
+        </form>
+    </div>
+
+    <!-- Revenue by period -->
+    <div class="ad-section-label">Revenue</div>
+    <div class="ad-grid-4">
+        <div class="ad-card ad-stat"><div class="ad-stat-label">Today</div><div class="ad-stat-value">₹{{ period_revenue.today|default:0 }}</div></div>
+        <div class="ad-card ad-stat"><div class="ad-stat-label">This week</div><div class="ad-stat-value">₹{{ period_revenue.week|default:0 }}</div></div>
+        <div class="ad-card ad-stat"><div class="ad-stat-label">This month</div><div class="ad-stat-value">₹{{ period_revenue.month|default:0 }}</div></div>
+        <div class="ad-card ad-stat"><div class="ad-stat-label">This year</div><div class="ad-stat-value">₹{{ period_revenue.year|default:0 }}</div></div>
+    </div>
+
+    <!-- Selected range -->
+    <div class="ad-section-label">Selected range</div>
+    <div class="ad-grid-4">
+        <div class="ad-card ad-stat is-accent"><div class="ad-stat-label">Range revenue</div><div class="ad-stat-value">₹{{ range_revenue }}</div></div>
+        <div class="ad-card ad-stat"><div class="ad-stat-label">Bookings</div><div class="ad-stat-value">{{ range_bookings }}</div></div>
+        <div class="ad-card ad-stat"><div class="ad-stat-label">Cancellations</div><div class="ad-stat-value">{{ cancellations }}</div></div>
+        <div class="ad-card ad-stat"><div class="ad-stat-label">New users</div><div class="ad-stat-value">{{ new_users }}</div></div>
+    </div>
+    <div class="ad-note">
+        Refunds in range: <strong>{{ refunds.count|default:0 }}</strong> (<strong>₹{{ refunds.amount|default:0 }}</strong>), pending <strong>{{ refunds.pending|default:0 }}</strong>.
+    </div>
+
+    <!-- Daily booking trend -->
+    <div class="ad-section-label">Bookings</div>
+    <div class="ad-card">
+        <div class="ad-card-head">
+            <div>
+                <h2 class="ad-card-title">Daily booking trend</h2>
+                <p class="ad-card-sub">Bookings and revenue for each day in the selected range</p>
+            </div>
+        </div>
+        <div class="ad-table-wrap">
+            <table class="ad-table">
+                <thead><tr><th>Day</th><th class="num">Bookings</th><th class="num">Revenue</th></tr></thead>
+                <tbody>
+                {% for row in daily %}
+                <tr>
+                    <td>{{ row.bucket }}</td>
+                    <td class="num">{{ row.total }}</td>
+                    <td class="num strong">₹{{ row.revenue }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="ad-empty">No bookings in this range.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Top movies / theatres -->
+    <div class="ad-row cols-2">
+        <div class="ad-card">
+            <div class="ad-card-head">
+                <div>
+                    <h2 class="ad-card-title">Most booked movies</h2>
+                    <p class="ad-card-sub">Ranked by tickets sold</p>
+                </div>
+            </div>
+            <div class="ad-table-wrap">
+                <table class="ad-table">
+                    <thead><tr><th>Movie</th><th class="num">Tickets</th><th class="num">Revenue</th></tr></thead>
+                    <tbody>
+                    {% for row in top_movies %}
+                    <tr><td class="strong">{{ row.movie__name }}</td><td class="num">{{ row.total }}</td><td class="num">₹{{ row.revenue }}</td></tr>
+                    {% empty %}<tr><td colspan="3" class="ad-empty">No data.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="ad-card">
+            <div class="ad-card-head">
+                <div>
+                    <h2 class="ad-card-title">Top theatres</h2>
+                    <p class="ad-card-sub">Ranked by tickets sold</p>
+                </div>
+            </div>
+            <div class="ad-table-wrap">
+                <table class="ad-table">
+                    <thead><tr><th>Theatre</th><th class="num">Tickets</th><th class="num">Revenue</th></tr></thead>
+                    <tbody>
+                    {% for row in top_theaters %}
+                    <tr><td class="strong">{{ row.theater__name }}</td><td class="num">{{ row.total }}</td><td class="num">₹{{ row.revenue }}</td></tr>
+                    {% empty %}<tr><td colspan="3" class="ad-empty">No data.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Occupancy -->
+    <div class="ad-section-label">Occupancy</div>
+    <div class="ad-card">
+        <div class="ad-card-head">
+            <div>
+                <h2 class="ad-card-title">Seat occupancy</h2>
+                <p class="ad-card-sub">Booked seats against total seats for each theatre and movie</p>
+            </div>
+        </div>
+        <div class="ad-table-wrap">
+            <table class="ad-table">
+                <thead><tr><th>Theatre</th><th>Movie</th><th class="num">Booked</th><th class="num">Seats</th><th>Occupancy</th></tr></thead>
+                <tbody>
+                {% for row in occupancy %}
+                <tr>
+                    <td class="strong">{{ row.theater__name }}</td>
+                    <td>{{ row.theater__movie__name }}</td>
+                    <td class="num">{{ row.booked }}</td>
+                    <td class="num">{{ row.total }}</td>
+                    <td>
+                        <div class="ad-occ">
+                            <div class="ad-occ-track">
+                                <div class="ad-occ-fill{% if row.occupancy >= 70 %} high{% elif row.occupancy >= 30 %} mid{% endif %}" style="width: {{ row.occupancy|stringformat:'f' }}%;"></div>
+                            </div>
+                            <span class="ad-occ-text">{{ row.occupancy|floatformat:1 }}%</span>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}<tr><td colspan="5" class="ad-empty">No seats yet.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Peak hours / weekly / monthly -->
+    <div class="ad-section-label">Trends</div>
+    <div class="ad-row cols-3" style="margin-top: 0;">
+        <div class="ad-card">
+            <div class="ad-card-head">
+                <div><h2 class="ad-card-title">Peak hours</h2></div>
+            </div>
+            <ul class="ad-list">
+                {% for row in peak_hours %}<li><span>{{ row.hour }}:00</span><span class="meta">{{ row.total }} bookings</span></li>{% empty %}<li class="empty">No data.</li>{% endfor %}
+            </ul>
+        </div>
+        <div class="ad-card">
+            <div class="ad-card-head">
+                <div><h2 class="ad-card-title">Weekly</h2></div>
+            </div>
+            <ul class="ad-list">
+                {% for row in weekly %}<li><span>{{ row.bucket|date:"Y-m-d" }}</span><span class="meta">{{ row.total }} · ₹{{ row.revenue }}</span></li>{% empty %}<li class="empty">No data.</li>{% endfor %}
+            </ul>
+        </div>
+        <div class="ad-card">
+            <div class="ad-card-head">
+                <div><h2 class="ad-card-title">Monthly / yearly</h2></div>
+            </div>
+            <ul class="ad-list">
+                {% for row in monthly %}<li><span><span class="ad-pill">Month</span>{{ row.bucket|date:"M Y" }}</span><span class="meta">{{ row.total }} · ₹{{ row.revenue }}</span></li>{% endfor %}
+                {% for row in yearly %}<li><span><span class="ad-pill">Year</span>{{ row.bucket|date:"Y" }}</span><span class="meta">{{ row.total }} · ₹{{ row.revenue }}</span></li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <!-- User growth -->
+    <div class="ad-section-label">Users</div>
+    <div class="ad-card">
+        <div class="ad-card-head">
+            <div>
+                <h2 class="ad-card-title">User growth</h2>
+                <p class="ad-card-sub">New sign-ups in the selected range</p>
+            </div>
+        </div>
+        <ul class="ad-list">
+            {% for row in user_growth %}<li><span>{{ row.bucket }}</span><span class="meta">{{ row.total }} new users</span></li>{% empty %}<li class="empty">No new users in this range.</li>{% endfor %}
+        </ul>
+    </div>
+
+    <!-- Performance notes -->
+    <div class="ad-card ad-details" style="margin-top: 22px;">
+        <details>
+            <summary>How these queries stay fast past 100,000 bookings</summary>
+            <pre>{{ performance_notes }}</pre>
+        </details>
+    </div>
+
+  </div>
 </div>
 {% endblock %}
