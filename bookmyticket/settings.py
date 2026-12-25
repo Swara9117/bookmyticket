@@ -35,9 +35,9 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
-    'cloudinary_storage',            # must be before staticfiles
+    'cloudinary_storage',         
     'django.contrib.staticfiles',
-    'cloudinary',                    # must be after staticfiles
+    'cloudinary',              
     'users',
     'movies',
     'anymail',
@@ -135,10 +135,7 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 # Use Cloudinary when CLOUDINARY_URL is set (Vercel); local disk otherwise.
 # Do NOT add a CLOUDINARY_STORAGE dict. The library reads CLOUDINARY_URL by itself.
 if os.environ.get('CLOUDINARY_URL'):
-    STORAGES = {
-        'default': {'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage'},
-        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
-    }
+    DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
 
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
